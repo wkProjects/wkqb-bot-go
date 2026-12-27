@@ -1,8 +1,15 @@
 package main
 
-import "fmt"
+import (
+	"fmt"
+	"log"
+	"os"
+)
 
 func main() {
-	name, args, ok := parseCommand("!greet Frank")
-	fmt.Println(name, args, ok)
+	cfg, err := loadConfig(os.Getenv("WKQB_CONFIG_FILE"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("%+v\n", cfg)
 }
