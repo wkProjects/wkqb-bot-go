@@ -33,4 +33,5 @@ The developer is learning Go and writes the code himself. He knows PHP, Python a
 ## Status
 
 - Done: command parsing, config from a file (`bot_id`, `command_sign`)
-- Next: `log/slog`, then config over HTTP (`WKQB_CONFIG_URL`)
+- Done: `log/slog`
+- Next: config over HTTP (`WKQB_CONFIG_URL`)
