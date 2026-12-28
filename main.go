@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"log/slog"
 	"os"
 )
@@ -10,7 +11,7 @@ func main() {
 	handler := slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: level})
 	slog.SetDefault(slog.New(handler))
 
-	cfg, err := loadConfig(os.Getenv("WKQB_CONFIG_FILE"))
+	cfg, err := loadConfig(context.Background(), os.Getenv("WKQB_CONFIG_FILE"), os.Getenv("WKQB_CONFIG_URL"))
 	if err != nil {
 		slog.Error("config loading failed", "err", err)
 		os.Exit(1)

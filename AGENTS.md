@@ -33,35 +33,30 @@ The developer is learning Go and writes the code himself. He knows PHP, Python a
 
 ## Status
 
-- Done: command parsing, config from a file (`bot_id`, `command_sign`), `log/slog`, `fetchConfig` (not used by `main` yet)
-- Next: step 5b, see below
-- After that: discuss the next step, probably the Webkicks connection (see `../../webkicks.md`)
+- Done: command parsing, config from a file (`bot_id`, `command_sign`) and a URL, `log/slog`
+  - `loadConfig(ctx, path, url)`: file wins over URL, empty counts as not set, URL fetch limited to 30 seconds, neither set is an error. Called from `main` with `context.Background()` and both `WKQB_CONFIG_*` variables.
+- Next: step 6, see below
 
-### Step 5b: choose between file and URL
+### Step 6: chat URL and credentials from the environment
 
-What: change loadConfig to loadConfig(ctx context.Context, path, url string) (config, error), and pass it both environment variables from main.
+What: in a new `chat.go`, parse `WK_CHATURL` into a `chatURL` (server + lower-case cid) and read `WK_USERNAME`/`WK_PASSWORD` into a `credentials` type, like Python's `ChatUrl`/`Credentials`/`from_env` in `../wkqb-bot/src/wkqb/webkicks.py`. No network yet; don't wire it into `main` yet.
 
 Rules from the Python bot
-- If WKQB_CONFIG_FILE is set, it wins, even if the URL is set too.
-- Otherwise, WKQB_CONFIG_URL is fetched, with a 30-second limit.
-- If neither is set, the error is neither WKQB_CONFIG_URL nor WKQB_CONFIG_FILE is set.
-- An empty value counts as not set.
+- `parseChatURL`: trim whitespace; scheme must be `http` or `https`; host required; path must be exactly one segment (`.../mychat/` ok, `.../` and `.../a/b` not). The cid is lower-cased. No 3–20 character name-pattern check: Python doesn't do that, wkAPI does.
+- `URL()` returns `server + "/" + cid` (no trailing slash).
+- `fromEnv`: all three variables must be non-empty; the error names the missing ones, in the order `WK_CHATURL`, `WK_USERNAME`, `WK_PASSWORD`. Username is trimmed, password is not.
+- Deliberate difference: keep types unexported (`chatURL`, `credentials`), like `config`.
 
 Hints
-- Set the timeout inside loadConfig, around the fetch. !reload will use the same function later and then gets the limit too.
-- Contexts form a tree: context.WithTimeout(ctx, ...) creates a child of the one you received. It ends when its own time is up or when the parent is cancelled, whichever comes first.
-- In main, start with context.Background(), the root of that tree.
-- For the error without a cause, use errors.New, as there's nothing to wrap.
-- switch without a value works like an if/else if chain: switch { case x != "": ... }. Both forms are fine here.
-- os.Exit skips deferred calls. That's one more reason to keep defer cancel() out of main.
+- `net/url`'s `url.Parse` gives `Scheme`, `Host` and `Path`; most validation is yours. A method on a struct is `func (c chatURL) URL() string` — the receiver plays `self`, but is declared separately.
+- Tests can set env with `t.Setenv(...)`, which restores the old value afterwards.
 
-Tests: cover file only, URL only, both set, and neither set. t.TempDir() gives you a directory that's deleted after the test; combine it with filepath.Join and os.WriteFile. For "both set", let the two sources return different bot IDs.
+Tests: table for valid `parseChatURL` (whitespace, `MyChat` → `mychat`), table for invalid (`""`, no scheme, root only, nested path, `ftp://x/y`), `URL()` without trailing slash, `fromEnv` with all set and with missing variables.
 
-Done when the tests are green and both of these work:
+Done when `go test ./...`, `go vet ./...` and `gofmt -l .` are clean.
 
-python -m http.server 8000 --bind 127.0.0.1   # in a second terminal, in this folder
-WKQB_CONFIG_URL=http://127.0.0.1:8000/config.json go run .
-go run .   # shows the "neither ... nor ..." error
+- After that: the first real Webkicks request, `get_sid` (see `../../webkicks.md`, "Sessions")
+
 
 ### Decisions
 

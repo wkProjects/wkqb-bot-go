@@ -3,11 +3,13 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 )
@@ -19,12 +21,25 @@ type config struct {
 	CommandSign string `json:"command_sign"`
 }
 
-func loadConfig(path string) (config, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return config{}, fmt.Errorf("read config: %w", err)
+func loadConfig(ctx context.Context, path, url string) (config, error) {
+	switch {
+	case path != "":
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return config{}, fmt.Errorf("read config file: %w", err)
+		}
+		return parseConfig(data)
+
+	case url != "":
+		ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		defer cancel()
+		data, err := fetchConfig(ctx, url)
+		if err != nil {
+			return config{}, fmt.Errorf("read config url: %w", err)
+		}
+		return parseConfig(data)
 	}
-	return parseConfig(data)
+	return config{}, errors.New("neither config file (WKQB_CONFIG_FILE) nor url (WKQB_CONFIG_URL) specified")
 }
 
 func parseConfig(data []byte) (config, error) {

@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -134,5 +136,84 @@ func TestFetchConfigContextCancelled(t *testing.T) {
 	}
 	if !errors.Is(err, context.Canceled) {
 		t.Errorf("fetchConfig error = %q, want it to be %q", err, context.Canceled)
+	}
+}
+
+func TestLoadConfigFile(t *testing.T) {
+	want := config{
+		BotID:       "test",
+		CommandSign: "?",
+	}
+
+	configFile := filepath.Join(t.TempDir(), "config.json")
+	err := os.WriteFile(configFile, []byte(`{"bot_id": "test", "command_sign": "?"}`), 0o644)
+	if err != nil {
+		t.Fatalf("failed to write config.json: %v", err)
+	}
+
+	got, err := loadConfig(t.Context(), configFile, "")
+	if err != nil {
+		t.Fatalf("loadConfig: %v", err)
+	}
+	if got != want {
+		t.Errorf("loadConfig = %+v, want %+v", got, want)
+	}
+}
+
+func TestLoadConfigURL(t *testing.T) {
+	want := config{
+		BotID:       "urltest",
+		CommandSign: "?",
+	}
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, `{"bot_id": "urltest", "command_sign": "?"}`)
+	}))
+	defer srv.Close()
+
+	got, err := loadConfig(t.Context(), "", srv.URL)
+	if err != nil {
+		t.Fatalf("loadConfig: %v", err)
+	}
+	if got != want {
+		t.Errorf("loadConfig = %+v, want %+v", got, want)
+	}
+}
+
+func TestLoadConfigBoth(t *testing.T) {
+	want := config{
+		BotID:       "test",
+		CommandSign: "?",
+	}
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, `{"bot_id": "urltest", "command_sign": "§"}`)
+	}))
+	defer srv.Close()
+
+	configFile := filepath.Join(t.TempDir(), "config.json")
+	err := os.WriteFile(configFile, []byte(`{"bot_id": "test", "command_sign": "?"}`), 0o644)
+	if err != nil {
+		t.Fatalf("failed to write config.json: %v", err)
+	}
+
+	got, err := loadConfig(t.Context(), configFile, srv.URL)
+	if err != nil {
+		t.Fatalf("loadConfig: %v", err)
+	}
+	if got != want {
+		t.Errorf("loadConfig = %+v, want %+v", got, want)
+	}
+}
+
+func TestLoadConfigNone(t *testing.T) {
+	wantErrFile := "WKQB_CONFIG_FILE"
+	wantErrURL := "WKQB_CONFIG_URL"
+	got, err := loadConfig(t.Context(), "", "")
+	if err == nil {
+		t.Fatalf("loadConfig = %q, want an error", got)
+	}
+	if !strings.Contains(err.Error(), wantErrFile) || !strings.Contains(err.Error(), wantErrURL) {
+		t.Errorf("loadConfig error = %q, want it to contain %q and %q", err, wantErrFile, wantErrURL)
 	}
 }
