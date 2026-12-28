@@ -11,7 +11,6 @@ func parseCommand(sign, text string) (name string, args []string, ok bool) {
 	}
 
 	command, found := strings.CutPrefix(fields[0], sign)
-
 	if !found || command == "" {
 		return "", nil, false
 	}

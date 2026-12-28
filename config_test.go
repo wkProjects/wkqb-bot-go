@@ -1,6 +1,12 @@
 package main
 
 import (
+	"context"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -75,5 +81,58 @@ func TestNormalizeCommandSign(t *testing.T) {
 				t.Errorf("CommandSign = %q, want %q", got, tt.wantSign)
 			}
 		})
+	}
+}
+
+func TestFetchConfig(t *testing.T) {
+	want := `{"bot_id": "abc", "command_sign": "?"}`
+	wantUserAgent := "wkQB 6.0 (https://wkqb.de)"
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if got := r.Header.Get("User-Agent"); got != wantUserAgent {
+			t.Errorf("UserAgent = %q, want %q", got, wantUserAgent)
+		}
+
+		io.WriteString(w, want)
+	}))
+	defer srv.Close()
+
+	got, err := fetchConfig(t.Context(), srv.URL)
+	if err != nil {
+		t.Fatalf("fetchConfig: %v", err)
+	}
+
+	if string(got) != want {
+		t.Errorf("fetchConfig = %q, want %q", got, want)
+	}
+}
+
+func TestFetchConfigNotFound(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	defer srv.Close()
+
+	got, err := fetchConfig(t.Context(), srv.URL)
+	if err == nil {
+		t.Fatalf("fetchConfig = %q, want an error", got)
+	}
+
+	if !strings.Contains(err.Error(), "404") {
+		t.Errorf("fetchConfig error = %q, want it to contain %q", err, "404")
+	}
+}
+
+func TestFetchConfigContextCancelled(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	defer srv.Close()
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	got, err := fetchConfig(ctx, srv.URL)
+	if err == nil {
+		t.Fatalf("fetchConfig = %q, want an error", got)
+	}
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("fetchConfig error = %q, want it to be %q", err, context.Canceled)
 	}
 }
