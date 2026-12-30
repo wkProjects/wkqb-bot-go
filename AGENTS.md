@@ -14,6 +14,17 @@ The developer is learning Go and writes the code himself. He knows PHP, Python a
 - Don't edit source files or commit unless asked.
 - Look up the Python bot's behaviour before setting a task, and state its rules in the task. Point out deliberate differences.
 
+## Course
+
+`course/README.md` is the curriculum and explains the method; `course/NN-*.md` are its modules. `course/journal.md` is the developer's learning journal. `course/lab/` holds the experiments, as a Go module of its own that the bot's checks don't cover.
+
+- Steps come from the current module's "Build" section. Keep stating the Python rules, as above.
+- Open a session with the module's warm-up: ask one question at a time, wait for his answer from memory, then correct it. Also ask what the journal's missed list holds.
+- Don't explain a lab experiment before he has predicted and run it.
+- A module is done when its "Check yourself" is answered in his words. Then update the status below and the progress list in `course/README.md`.
+- At the checkpoints (modules 08, 11, 14, 16) he works alone. Don't help until he asks for the review.
+- The course is a plan: when a decision makes a module wrong, change the module and say so.
+
 ## Reviews
 
 - Read the current files, then run `go test ./...`, `go vet ./...` and `gofmt -l .`.
@@ -35,6 +46,7 @@ The developer is learning Go and writes the code himself. He knows PHP, Python a
 
 - Done: command parsing, config from a file (`bot_id`, `command_sign`) and a URL, `log/slog`
   - `loadConfig(ctx, path, url)`: file wins over URL, empty counts as not set, URL fetch limited to 30 seconds, neither set is an error. Called from `main` with `context.Background()` and both `WKQB_CONFIG_*` variables.
+- Course: module 01 done (`version` and `userAgent` constants live in `main.go`). Current: module 02, whose build step is step 6
 - Next: step 6, see below
 
 ### Step 6: chat URL and credentials from the environment
