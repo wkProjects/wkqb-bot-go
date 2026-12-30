@@ -6,6 +6,11 @@ import (
 	"os"
 )
 
+const (
+	version   = "6.0"
+	userAgent = "wkQB " + version + " (https://wkqb.de)"
+)
+
 func main() {
 	level := parseLogLevel(os.Getenv("LOGLEVEL"))
 	handler := slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: level})

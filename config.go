@@ -72,7 +72,7 @@ func fetchConfig(ctx context.Context, url string) ([]byte, error) {
 		return nil, fmt.Errorf("create request: %w", err)
 	}
 
-	req.Header.Set("User-Agent", "wkQB 6.0 (https://wkqb.de)")
+	req.Header.Set("User-Agent", userAgent)
 
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
