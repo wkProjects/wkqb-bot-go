@@ -42,7 +42,9 @@ func timeout() {
 	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, server.URL, nil)
 	start := time.Now()
 	_, err := http.DefaultClient.Do(req)
-	fmt.Println("client:", time.Since(start).Round(100*time.Millisecond), err)
+	elapsed := time.Since(start).Round(100 * time.Millisecond)
+	server.Close() // waits for the handler to finish so print order is deterministic
+	fmt.Println("client:", elapsed, err)
 	fmt.Println(errors.Is(err, context.DeadlineExceeded), ctx.Err())
 }
 

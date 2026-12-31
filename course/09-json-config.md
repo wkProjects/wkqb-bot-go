@@ -72,7 +72,9 @@ missing means true.
 ### Types that decode themselves
 
 Lab `custom`. A type with the method `UnmarshalJSON([]byte) error` (pointer receiver) is asked to decode
-itself, wherever it appears. The lab's `pause` reads `"2.5s"` into a duration. For values that are strings in
+itself, wherever it appears. The lab's `pause` reads `"2.5s"` into a duration. Notice its pair `MarshalJSON`
+uses a **value** receiver—the deliberate exception from modules 02 and 06: decoding must mutate `*p`, while
+encoding must work on plain `outbox` values as well as `*outbox` pointers. For values that are strings in
 JSON, `encoding.TextUnmarshaler` is simpler and also works for map keys.
 
 The settings need this at least once: a command's `reaction` is one line or a list of lines, because old
@@ -112,9 +114,11 @@ on the order of an `iota` block.
 Lab `dynamic`. Decoding into `any` gives `map[string]any`, `[]any`, `string`, `bool`, `nil`, and **`float64`
 for every number**. Large integers lose precision. Key order is lost.
 
-Encoding has its own rules: a nil slice becomes `null`, an empty one `[]`; `omitempty` drops empty values,
-`omitzero` drops zero values (the difference matters for structs such as `time.Time`); unexported fields never
-appear. The stats report has an optional field (`received_seconds_ago`), so one of these applies to it.
+Encoding has its own rules: a nil slice or nil map becomes `null`, while an empty slice becomes `[]` and an
+empty map `{}`; `omitempty` drops empty values, `omitzero` drops zero values (the difference matters for
+structs such as `time.Time`); unexported fields never appear. The stats report has both an optional field
+(`received_seconds_ago`) and a `messages` map that `wkqb-web` requires to be `{}` rather than `null` when
+empty.
 
 For a stream of JSON values, such as a JSONL file, `json.NewDecoder(reader)` decodes one value per `Decode`
 call until `io.EOF`.
@@ -140,7 +144,9 @@ will use reflection-based libraries often and write reflection almost never.
    tests: users, quotes, greetings, calendar, custom commands, KI patterns, the two word games, quizzes, the
    API addresses, points. `parseConfig` gains a list of warnings; the postponed warning about an invalid
    command sign comes with it. Cron expressions and regexes are only kept as text for now; module 10 compiles
-   them.
+   them. Once three or four representative sections (defaults, enums, custom decoding, warnings) are in your
+   fingers and the rest are plain struct repetition, let your tutor draft the remaining boilerplate test-first
+   and review it strictly yourself.
 2. **Three small HTTP clients** in JSON: the stats report (`stats.py`: 4xx means refused, don't retry;
    anything else may work later), the points API (`points.py`: status 409 means switched off), and changing
    the ignore list (`config.py`, `change_ignored`). After the second you'll see repetition. Extract what is

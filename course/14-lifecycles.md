@@ -65,7 +65,9 @@ up to 30 seconds), logging out (up to 10), and reporting the last points and cou
 
 The trap: all of that happens **after** the main context has ended. Any request made with that context fails
 immediately. Shutdown work needs a context of its own: `context.WithoutCancel(ctx)` keeps the values and drops
-the cancellation, and a fresh timeout goes on top.
+the cancellation, and a fresh timeout goes on top. Give each independent shutdown step (logout, final stats,
+final points) its own bounded budget so one slow endpoint doesn't starve the others, and collect failures with
+`errors.Join` if needed.
 
 ### Timers
 

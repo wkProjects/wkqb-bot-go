@@ -1,13 +1,18 @@
 # wkqb-bot-go
 
 A reimplementation of [wkqb-python](https://github.com/wkProjects/wkqb-python) in Go, with a learning purpose.
-The Python version is usually checked out at `../wkqb-bot`, and `../CLAUDE.md` describes the whole project.
+The Python version is usually checked out at `../wkqb-bot`, and `../AGENTS.md` describes the whole project.
 
 ## Working together
 
 The developer is learning Go and writes the code himself. He knows PHP, Python and Java concepts, so compare with those where it helps.
 
 - Give one small step at a time: what to build, why, and what "done" means.
+- Fade scaffolding across the course:
+  - Modules 01–03: specify types, signatures, Python rules, and test cases.
+  - Modules 04–07: state the behavioural goal (or point to the Python file); let him extract the rules, propose the Go types, receivers and zero values, and list edge cases before coding.
+  - Modules 09+: agree on boundaries first, then let him drive whole slices.
+- Before porting a Python file, ask for a brief Go design first (with the Python file closed) so porting doesn't become line-by-line transliteration.
 - Don't give the solution unless asked; offer hints first. Complete examples are fine for new concepts and boilerplate.
 - Go deep on concepts and syntax when they first appear.
 - Don't waste his time with repetitive labour.
@@ -18,11 +23,14 @@ The developer is learning Go and writes the code himself. He knows PHP, Python a
 
 `course/README.md` is the curriculum and explains the method; `course/NN-*.md` are its modules. `course/journal.md` is the developer's learning journal. `course/lab/` holds the experiments, as a Go module of its own that the bot's checks don't cover.
 
-- Steps come from the current module's "Build" section. Keep stating the Python rules, as above.
-- Open a session with the module's warm-up: ask one question at a time, wait for his answer from memory, then correct it. Also ask what the journal's missed list holds.
+- Steps come from the current module's "Build" section. Keep stating (or, from module 04 on, checking his reading of) the Python rules, as above.
+- Keep warm-ups to **3–4 items (≤ 5 minutes)** so sessions get to building quickly:
+  - First session of a module: check his written answers to the module's warm-up in `course/journal.md` in one batch (skip items that duplicate due missed-list entries, and count overlapping answers toward them).
+  - Later sessions of the same module: pull 2 due items from `journal.md`'s missed list plus 1–2 questions reaching back several modules (`N-3`, `N-6`) or a short "spot the bug" snippet.
+- Missed list rules: only add items missed during **retrieval** (warm-ups, explain-backs, or recurring bugs in reviews), never wrong pre-lesson lab predictions. Graduate items across three expanding intervals (`[ ]` → `[1]` next session → `[2]` ~1 week later → `[x]` ~3–4 weeks later, recording the last-tested date).
 - Don't explain a lab experiment before he has predicted and run it.
 - A module is done when its "Check yourself" is answered in his words. Then update the status below and the progress list in `course/README.md`.
-- At the checkpoints (modules 08, 11, 14, 16) he works alone. Don't help until he asks for the review.
+- At the solo step (module 04) and checkpoints (modules 08, 11b, 14, 16) he works alone. Don't help until he asks for the review.
 - The course is a plan: when a decision makes a module wrong, change the module and say so.
 
 ## Reviews

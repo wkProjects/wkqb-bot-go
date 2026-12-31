@@ -56,6 +56,18 @@ sees exported fields. An unexported field with a `json` tag is skipped **without
 tells you. That is the whole reason for `config`'s shape: the type is private to your package, but its fields
 must be visible to the library that fills them.
 
+### Naming
+
+Go naming differs from Java, PHP and Python in a few small places that reviewers notice immediately:
+
+- **MixedCaps everywhere.** `parseChatURL` and `CommandSign`, never underscores (`parse_chat_url` or
+  `DEFAULT_SIGN`). Underscores appear only in file names (`config_test.go`) and struct tags (`json:"bot_id"`).
+- **Initialisms keep one case.** `URL`, `ID`, `HTTP`, `JSON`, `API` stay all-upper or all-lower: `BotID`,
+  `chatURL`, `parseChatURL`, `url`—never `BotId`, `parsedUrl` or `HttpClient`.
+- **No `Get` on getters.** A method that reads `owner` is `Owner()`, not `GetOwner()`. Setter methods, when needed, keep `SetOwner`.
+- **Length follows scope.** A loop index or a 5-line reader is `i` or `r`; a package-wide or exported name says
+  what it is. Long names on tiny scopes add noise without clarity.
+
 ### The module
 
 `go.mod` names the module (`github.com/wkprojects/wkqb-bot-go`, the prefix of every import path inside it; it

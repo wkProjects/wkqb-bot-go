@@ -68,6 +68,11 @@ nothing. Each wraps the one below and none knows what it wraps. This is what sma
 Know the scanner's limits: a line may be at most 64 KiB unless you give it a larger buffer with `Buffer`, and
 a longer one ends the scan with `bufio.ErrTooLong`. The Python bot cuts lines at 256 KiB and carries on.
 
+Another small interface worth knowing is `fs.FS` in `io/fs`: one method, `Open(name string) (fs.File, error)`.
+A directory on disk (`os.DirFS`), files compiled into the binary (`//go:embed`), a zip archive and an in-memory
+`fstest.MapFS` for tests all satisfy it. You'll meet it again in `wkqb-web` for templates, SQL migrations and
+static assets.
+
 ### What an interface value is
 
 Two words (module 02's `size` showed 16 bytes): the **type** of the value inside, and a **pointer** to it.
@@ -84,6 +89,12 @@ Lab `methodset`: `buffer{}` is not an `io.Writer`, `&buffer{}` is. `Write` has a
 value inside an interface has no address the call could use. So a type with pointer receivers satisfies
 interfaces only through its pointer. The same experiment shows a **type assertion**: `w.(*buffer)` gets the
 concrete value back (and panics if it's something else); `v, ok := w.(fmt.Stringer)` asks politely.
+
+Connect `methodset` back to `stringer`: your `credentials` type is passed around **by value**. If you write
+`func (c *credentials) LogValue() slog.Value` with a pointer receiver, then `slog.Info("login", "creds", creds)`
+wraps a `credentials` value in `any`, whose method set does **not** include `*credentials` methods—so `slog`
+silently skips `LogValue()` and prints the raw password! Formatting, redacting and marshalling interfaces
+(`Stringer`, `LogValuer`, `json.Marshaler`) belong on value receivers whenever values of the type are used.
 
 ### A fixed set of types without inheritance
 
@@ -118,6 +129,33 @@ each game overrides. That pattern (the template method) can't be translated with
   the embedded struct.
 
 Embedding also works for interfaces: `io.ReadCloser` is `Reader` and `Closer` embedded.
+
+## Spot the bug
+
+Why does `check(true)` make the caller exit, and why does the log line leak the secret?
+
+```go
+type authError struct{ msg string }
+func (e *authError) Error() string { return e.msg }
+
+type token struct{ secret string }
+func (t *token) LogValue() slog.Value { return slog.StringValue("<redacted>") }
+
+func check(ok bool) error {
+	var err *authError
+	if !ok {
+		err = &authError{"bad token"}
+	}
+	return err
+}
+
+func login(tok token) {
+	slog.Info("checking", "token", tok)
+	if err := check(true); err != nil {
+		slog.Error("failed", "err", err)
+	}
+}
+```
 
 ## Build
 

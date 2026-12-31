@@ -48,15 +48,17 @@ What it will add, with what you'd compare it to:
 
 | Topic | In Go | You know it as |
 | --- | --- | --- |
+| Shared contracts with the bot | one module (`cmd/wkqb-bot`, `cmd/wkqb-web`) or `go.work` | Composer packages (`wkapi`, `web-core`) |
 | Routing and handlers | `net/http`, `ServeMux` patterns, `http.Handler` | Spring controllers, the PHP front controller |
 | Middleware | `func(http.Handler) http.Handler` | servlet filters, interceptors |
 | HTML | `html/template`, which escapes by context | Twig, Thymeleaf |
 | Forms, validation, CSRF | by hand, plus `http.CrossOriginProtection` | Spring validation, Symfony forms |
-| Sessions and login | cookies, password hashing from `golang.org/x/crypto` | Spring Security, `$_SESSION` |
-| Database | `database/sql`, a driver, plain SQL or generated code | JPA and Spring Data, PDO |
-| Migrations | a small tool or library | Flyway, Doctrine migrations |
-| Static files in the binary | `embed` | the resources folder |
-| Kubernetes | the API over HTTP, or the client library | what `BotManifests.php` and its client do today |
+| Sessions, passwords, bot secrets | cookies; `golang.org/x/crypto` (including `nacl/secretbox` for `b_sodium_pw` and legacy `password_version` upgrades) | Spring Security, `$_SESSION`, `ext-sodium` |
+| Database | `database/sql` (`BeginTx`, nullable columns), a MySQL driver, plain SQL or `sqlc` | JPA and Spring Data, PDO |
+| Migrations & CLI cron jobs | subcommands (`SuperviseBots`, `UpdateBots`, `CleanupBots`) + a small migration runner | Symfony Console (`bin/console`), Flyway |
+| Static files in the binary | `embed` + `io/fs` | the resources folder |
+| Kubernetes & GHCR | ~150 lines of typed `net/http` JSON (`Pod`, `Secret`, `resourceVersion`, OCI digests)—not the huge `k8s.io/client-go` SDK | `Kubernetes/Client.php`, `ImageRegistry.php` |
+| Images & PoW challenges | `image/gif` (palette swap for Hangman GIFs), `crypto/hmac` + `crypto/sha256` (Altcha) | `HangmanImage.php`, `altcha-org/altcha` |
 | Request-scoped data | `ctx.Value`, at last | request scope, `ThreadLocal` |
 | Graceful shutdown | `http.Server.Shutdown(ctx)` | the container does it |
 | Metrics | a handler that writes text | Actuator, the current `/metrics` page |

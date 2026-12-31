@@ -9,6 +9,7 @@ import (
 	"os"
 	"runtime"
 	"runtime/debug"
+	"testing"
 
 	"lab/pick"
 )
@@ -62,15 +63,8 @@ func toHeap() *point {
 
 // escape: both functions create a point. Which one allocates?
 func escape() {
-	fmt.Println(testingAllocs(func() { _ = onStack() }), testingAllocs(func() { _ = toHeap() }))
-}
-
-func testingAllocs(f func()) uint64 {
-	var before, after runtime.MemStats
-	runtime.ReadMemStats(&before)
-	for range 1000 {
-		f()
-	}
-	runtime.ReadMemStats(&after)
-	return (after.Mallocs - before.Mallocs) / 1000
+	fmt.Println(
+		testing.AllocsPerRun(1000, func() { _ = onStack() }),
+		testing.AllocsPerRun(1000, func() { _ = toHeap() }),
+	)
 }

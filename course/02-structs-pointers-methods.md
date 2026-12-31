@@ -91,7 +91,8 @@ func (c chatURL) URL() string { return c.server + "/" + c.cid }
 ```
 
 A method is a function with a **receiver**, declared outside the type, anywhere in the same package. The
-receiver is an ordinary parameter with a special position. There is no hidden `this`.
+receiver is an ordinary parameter with a special position. There is no hidden `this`. By convention its name is
+one or two letters of the type (`c` for `chatURL`), kept the same across all its methods—never `this` or `self`.
 
 Methods can be attached to any type you define, not only structs. The Python bot's `Level` enum has a `label`
 property; in Go that is `type level int` with `func (l level) label() string`.
@@ -101,7 +102,9 @@ changes the original. The rules people follow:
 
 - Pointer receiver if the method changes the receiver, or the type must not be copied, or it is large.
 - Value receiver for small values that never change, like `time.Time` or your `chatURL`.
-- Don't mix the two on one type.
+- Keep a type's own methods consistent: if one needs a pointer receiver, give the others pointer receivers too.
+  (Modules 06 and 09 show the one common exception: standard interfaces like `String()` or `MarshalJSON()` on a
+  type that also implements `UnmarshalJSON()`.)
 
 `c.incPointer()` compiles although `c` isn't a pointer: Go takes the address for you when the variable has one.
 Map elements and function results don't, so `byName["anna"].incPointer()` is an error.
@@ -112,7 +115,7 @@ nil, and `length` even makes use of that. The crash comes inside, at the first f
 
 **Methods as values.** `c.incPointer` without parentheses is a *method value*: a `func()` that remembers `c`.
 `(*counter).incPointer` is a *method expression*: a `func(*counter)` where the receiver is the first
-parameter. The Python bot keeps its commands in a dict of `Bot._ping`, `Bot._quit` and so on. Module 11 builds
+parameter. The Python bot keeps its commands in a dict of `Bot._ping`, `Bot._quit` and so on. Module 11a builds
 the same table from method expressions.
 
 ### No constructors
@@ -148,6 +151,26 @@ typo. `go vet` checks the format of the well-known ones.
 
 `[]struct{ sign, text string; ... }{ ... }` in your tests is a slice of an anonymous struct type: a type
 without a name, used once.
+
+## Spot the bug
+
+Read without running. Find the three bugs and the three style issues a Go reviewer would flag:
+
+```go
+type BotAccount struct {
+	userId string `json:"user_id"`
+	Active bool   `json:"active"`
+}
+
+func (this BotAccount) GetUserId() string { return this.userId }
+func (this BotAccount) Deactivate()       { this.Active = false }
+
+func deactivateAll(accounts []BotAccount) {
+	for _, acc := range accounts {
+		acc.Deactivate()
+	}
+}
+```
 
 ## Build
 

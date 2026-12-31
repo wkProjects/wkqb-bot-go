@@ -96,8 +96,53 @@ Data that never changes after it is created can be shared freely. Go can't enfor
 and a slice inside a "constant" struct is still writable), so it is a discipline: build it, publish it, never
 touch it again.
 
+### Waking and waiting: why channels usually beat `sync.Cond`
+
+Coming from Java's `wait()`/`notifyAll()` or `Condition`, you might look for `sync.Cond` when a goroutine
+needs to sleep until a mutex-protected queue changes. Go has `sync.Cond`, and most Go code avoids it for one
+reason: `cond.Wait()` **cannot sit inside a `select`**, so waiting on both a condition and `ctx.Done()` is
+clumsy (it needs `context.AfterFunc(ctx, cond.Broadcast)` to wake waiters on cancellation).
+
+Two small channel patterns pair with a `sync.Mutex` and compose directly with `select` and `ctx.Done()`:
+
+- **A 1-buffered poke channel** (`poke := make(chan struct{}, 1)`): after adding to the queue under the lock,
+  nudge a sleeping reader without blocking via `select { case poke <- struct{}{}: default: }`.
+- **A closed-channel broadcast** (a `drained chan struct{}` field protected by the mutex, closed when the last
+  item leaves, and replaced with a fresh open channel when an item enters an empty queue): callers read the
+  channel reference under the lock, unlock, and `select` on `<-drained` and `<-ctx.Done()`.
+
 Java knows all of this under other names, and adds reentrant locks and thread-locals, which Go has not.
 Python's interpreter lock hid most of it from you. PHP never had it.
+
+## Spot the bug
+
+Two concurrency bugs—one freezes on the very first call, one stalls every caller across the network:
+
+```go
+type cache struct {
+	mu    sync.Mutex
+	token string
+}
+
+func (c *cache) Size() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return len(c.token)
+}
+
+func (c *cache) Refresh(ctx context.Context) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.Size() == 0 {
+		tok, err := fetchToken(ctx)
+		if err != nil {
+			return err
+		}
+		c.token = tok
+	}
+	return nil
+}
+```
 
 ## Build
 

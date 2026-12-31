@@ -106,9 +106,17 @@ type `go`, answer: what makes it return, and who waits for it?
 The Go saying: "Don't communicate by sharing memory; share memory by communicating." One goroutine owns some
 data. Others send it messages. Because only the owner touches the data, there is nothing to lock.
 
-The bot's core fits this exactly. Everything in module 11 assumes one caller at a time, as in asyncio. So let
-one goroutine own the bot and feed it through channels: events from the stream, ticks from a timer. Inside
-that goroutine the core stays as single-threaded as it was in Python.
+The bot's core fits this exactly. Everything in modules 11a and 11b assumes one caller at a time, as in
+asyncio. So let one goroutine own the bot and feed it through channels: events from the stream, ticks from a
+timer. Inside that goroutine the core stays as single-threaded as it was in Python.
+
+Watch the one place where an owner goroutine differs from `asyncio`. In Python, `await self._reload()` yields
+to the event loop, so `_ticker` and `_read` keep running while the HTTP call takes up to thirty seconds. In
+Go, if the owner goroutine calls a synchronous `fetchConfig(ctx)` directly inside its `select` loop, **nothing
+reads its channels until the call returns**: ticks, game countdowns and chat events all stall. The Go idiom is
+to keep blocking I/O out of the owner loop: launch a short-lived worker goroutine (given only immutable inputs
+and a `ctx`, touching no bot state) that sends a completion value (`reloadDone{cfg, err}`) back onto a channel
+in the owner's `select`, where the owner updates its state safely.
 
 The saying has limits. For plain shared state such as a counter or a cache, a mutex is simpler. Module 13
 draws the line.
@@ -125,6 +133,26 @@ draws the line.
 | `_background(keep_alive)` | one extra keep-alive after a timeout warning | when done |
 | `bot._report` | reports points after a game | when done |
 | signal handlers | set the stop event | never |
+
+## Spot the bug
+
+If `ctx` is cancelled while `fetch` is still running, what happens to the goroutine?
+
+```go
+func fetchWithCancel(ctx context.Context, url string) ([]byte, error) {
+	ch := make(chan []byte)
+	go func() {
+		data, _ := fetch(url)
+		ch <- data
+	}()
+	select {
+	case data := <-ch:
+		return data, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+```
 
 ## Build
 

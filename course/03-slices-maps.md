@@ -66,8 +66,13 @@ know why it works.
 ### The `slices` package and memory
 
 `slices` has what you expect from a list library: `Contains`, `Index`, `Sort`, `SortFunc`, `Equal`, `Clone`,
-`Delete`, `Insert`, `Compact`, `Reverse`, `BinarySearch`. They are generic functions (module 11), which is why
+`Delete`, `Insert`, `Compact`, `Reverse`, `BinarySearch`. They are generic functions (module 11b), which is why
 they work for any element type. `make([]T, length, capacity)` allocates up front when you know the size.
+
+Watch out for built-in `copy(dst, src)`: it copies `min(len(dst), len(src))` elements and never grows `dst`.
+Copying into `var dst []byte` copies zero bytes because `len(dst)` is 0; allocate `make([]byte, len(src))` or
+use `slices.Clone(src)`. And prefer `slices.Delete` over manual `append(s[:i], s[i+1:]...)`: `slices.Delete`
+zeroes the vacated tail slots so pointers in them don't keep dead objects in memory.
 
 A slice keeps its whole array alive. Two words of a 256 KiB stream line, kept in a map for hours, hold the full
 256 KiB. The same is true for substrings (module 04).
@@ -87,7 +92,9 @@ Lab `maps` has the rules:
   that is Python's `Counter` for free. To tell "missing" from "zero", use `v, ok := m[k]`.
 - **A nil map can be read but not written.** Reading gives zero values; writing panics. `map[string]int{}` or
   `make(map[string]int)` creates a usable one. A struct with a map field needs that map created before use,
-  which is one reason for constructor functions.
+  which is one reason for constructor functions. Like a nil slice, a nil map encodes to JSON `null`, while an
+  empty `map[string]int{}` encodes to `{}`. `wkqb-web`'s `/api/stats.php` rejects `"messages": null` with status
+  400, so `Counts.take` will care about that difference.
 - `delete(m, k)` removes a key, `clear(m)` all of them, `len(m)` counts.
 - Keys must be comparable: strings, numbers, structs of comparable fields. Not slices.
 - A map must not be written by one goroutine while another uses it. The program doesn't get a wrong result,

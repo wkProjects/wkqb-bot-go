@@ -97,10 +97,16 @@ What that means in practice:
 
 - **A non-2xx status is not an error.** Lab `status`: the 404 comes back with `err == nil`. Only failing to
   get an answer is an error. You already check `resp.StatusCode`.
-- **Always close the body**, and read it to the end if you want the connection reused.
+- **Always close the body, bound its size, and drain short error bodies.** `io.ReadAll(resp.Body)` trusts the
+  server with all 64 MB of your pod's memory; wrap finite responses in `io.LimitReader(resp.Body, maxBytes)`.
+  And if you return early on a 4xx/5xx status without reading the remaining bytes (`io.Copy(io.Discard,
+  io.LimitReader(resp.Body, 4096))`), Go cannot reuse the TCP connection for the next request.
 - **`http.DefaultClient` has no timeout** and is a global that any package can modify. With a context on every
   request the first is harmless. Still, create your own `*http.Client` in `main` and pass it in: no shared
-  global, and a test can pass a different one. That is dependency injection, done with a parameter.
+  global, and a test can pass a different one. That is dependency injection, done with a parameter. If you
+  customise the transport, **never start from `&http.Transport{}`** (its zero fields disable proxy env vars,
+  dial timeouts, HTTP/2 defaults and sensible idle pool sizes); start from
+  `http.DefaultTransport.(*http.Transport).Clone()`.
 - **`Client.Timeout` counts until the body is fully read.** Useless for a chat stream that never ends. The
   stream needs a different kind of timeout ("nothing arrived for three minutes"), which needs module 14.
 - **Compression is transparent**: the transport asks for gzip and decompresses, unless you set
@@ -150,7 +156,16 @@ Decisions for you:
 - The `get_sid` answer claims ISO-8859-1 and is ASCII; the stream is UTF-8 without saying so. What do you have
   to do about either?
 
-All tests run against `httptest` servers. The real chat is for module 14.
+All tests run against `httptest` servers.
+
+2. **Audit your pre-course `config.go`.** Re-read `fetchConfig` and `loadConfig` with modules 05 to 07 in
+   front of you (`http.DefaultClient`, unbounded `io.ReadAll`, non-200 body draining). Fix what needs fixing,
+   with tests.
+3. **A walking skeleton (`!ping` → `Pong!`).** You now have settings, credentials, the Webkicks HTTP client,
+   the stream line reader, event parsing, and `parseCommand`. Write one end-to-end integration test (no extra
+   goroutines yet) that logs into an `httptest` Webkicks stub, reads a stream containing a `!ping` message, and
+   sends `Pong!` back. Seeing the full loop work once now makes Parts II and III concrete. Real chat accounts
+   still wait for module 14.
 
 ## Read
 

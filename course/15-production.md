@@ -72,9 +72,9 @@ one machine. This is where the rewrite pays off or doesn't, so measure it.
   small structs by value. Know it, and don't act on it without a measurement. A chat bot that handles a line
   every few seconds has no performance problem.
 
-To measure: `GODEBUG=gctrace=1` prints every collection; `go test -bench . -benchmem` counts allocations;
-`go test -cpuprofile` and `-memprofile` with `go tool pprof` show where time and memory go. A running program
-can expose the same through `net/http/pprof`.
+To measure: `GODEBUG=gctrace=1` prints every collection; `go test -bench . -benchmem` and
+`testing.AllocsPerRun` count allocations; `go test -cpuprofile` and `-memprofile` with `go tool pprof` show
+where time and memory go. A running program can expose the same through `net/http/pprof`.
 
 Write the numbers into the journal: memory in use and start-up time, Python pod against Go pod. The comment
 in the manifest gives the Python start-up time.
@@ -83,8 +83,9 @@ in the manifest gives the Python start-up time.
 
 The Python bot logs chat lines only at DEBUG and removes passwords, session ids and stream tokens from what
 it logs (`redaction.py`), because of wkqb.de's privacy policy. Carry that over deliberately. In `slog` the
-places for it are `LogValue` on your own types and `ReplaceAttr` on the handler. Check what wkqb-web expects
-from the log format before switching to JSON.
+places for it are `LogValue` on your own types and `ReplaceAttr` on the handler. Before switching the output
+format to JSON, check `../wkqb-web/src/Bot/BotLog.php` and `Kubernetes/Client.php` to verify whether
+`wkqb-web` ever reads pod stdout/stderr logs or writes `system_logs` itself.
 
 ### CI
 
@@ -102,8 +103,8 @@ The goal was a bot that does everything the Python bot does. Show it:
    a line in `AGENTS.md`.
 2. **Side by side.** Run the Go bot with a test account in a test chat, next to the Python one, and go through
    the features.
-3. **From wkqb-web's side.** Exit statuses, the stats report, the points API, the ignore list, the log lines
-   it reads: unchanged.
+3. **From wkqb-web's side.** Pod labels and exit statuses (`BotManifests.php`, `BotPod.php`), the stats
+   report, the points API, the ignore list: unchanged.
 4. **One bot at a time.** wkqb-web chooses a bot's image by a tag stored per bot
    (`BotManifests::image()`). Find out whether that gives you a way to move a single bot to the Go image and
    back, without changing wkqb-web.

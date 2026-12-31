@@ -1,4 +1,4 @@
-// Module 11: go run ./m11 <experiment>
+// Modules 11a and 11b: go run ./m11 <experiment>
 package main
 
 import (

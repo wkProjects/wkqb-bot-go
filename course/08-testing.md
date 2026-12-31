@@ -115,6 +115,32 @@ response that keeps going, like the chat stream, writes a piece and then flushes
 Tests that wait are slow and tests that race the clock are flaky. Two answers: pass the clock in (module 07),
 or run the test in a bubble with a fake clock, `testing/synctest` (module 14).
 
+### When a test crashes or hangs
+
+Two diagnostic habits pay off long before production:
+
+- **Reading a Go stack dump.** When a test panics—or times out (`go test -timeout 10s`, or `Ctrl+\` / `SIGQUIT`
+  in a terminal)—Go prints every goroutine: `goroutine 7 [chan receive]:` or `[select]:` or `[IO wait]:`,
+  followed by call frames from innermost to outermost. Unlike a Java exception trace, you see *what every
+  parked goroutine is waiting on*, which usually points straight at a stuck handler or unclosed stream.
+- **Inspecting Go values in a debugger.** Step through one failing subtest in GoLand (or `dlv test`) at least
+  once here: expand a slice to see `len` beside `cap`, and an interface variable to see its concrete dynamic
+  type beside its data pointer.
+
+## Spot the bug
+
+Why does every test that calls `newTestServer` fail with "connection refused"?
+
+```go
+func newTestServer(t *testing.T, body string) string {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, body)
+	}))
+	defer srv.Close()
+	return srv.URL
+}
+```
+
 ## Build
 
 1. **Recorded lines as tests.** Bring the JSONL fixtures into `testdata/`. Each line has `line`, `event` and

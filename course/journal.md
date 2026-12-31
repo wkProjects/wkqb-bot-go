@@ -7,10 +7,11 @@ It has three jobs:
 - **Predictions.** What you expected an experiment to print, before running it. Wrong predictions are the most
   useful entries here; don't tidy them up afterwards.
 - **Explain-backs.** Your answers to each module's "Check yourself", in your own words.
-- **The missed list.** Whatever you couldn't recall in a warm-up or got wrong in a prediction. Your tutor asks
-  these again in later sessions. Strike an item once you've answered it correctly on two different days.
+- **The missed list.** Whatever you couldn't recall after it was taught (in a warm-up, an explain-back, or a bug caught in review). Don't add wrong pre-lesson lab predictions here—missing a prediction before reading the rules is normal, and the next module's warm-up tests it anyway. Graduate each item across three **expanding** intervals, noting the date each time: `[1]` next session, `[2]` ~1 week later, `[x]` ~3–4 weeks later.
 
 ## Missed list
+
+*(From module 01's baseline check on pre-course code; four of these overlap module 02's warm-up, so answering module 02's warm-up counts as `[1]` for those.)*
 
 - [ ] Why can a method read a lower-case field?
 - [ ] Why does 30 * time.Second compile, but not seconds * time.Second?

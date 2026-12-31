@@ -54,12 +54,33 @@ Conventions when you split:
 - Split by responsibility, not by layer. `controller/service/repository` is a Spring shape; it would give you
   three packages that all change together.
 - `internal/` is enforced: nothing outside the parent directory can import it. Good for everything in a
-  program that isn't meant as a library.
+  program that isn't meant as a library—with one eye on `wkqb-web` (see below).
 - Several commands live in `cmd/name/main.go` each.
 - A doc comment starts with the name it documents. `go doc` shows exactly these.
 
 A 4,000 line program in one package is not a problem to fix. Split when a reason from the list applies, and
 do it as one pure refactoring with the tests green before and after.
+
+### Looking ahead to `wkqb-web`
+
+When `wkqb-web` is rewritten in Go later, the two projects will share four things that are duplicated across
+PHP and Python today:
+
+1. Webkicks account checks (`wkprojects/wkapi` in PHP versus `webkicks.py`),
+2. the JSON wire contracts (`ExportedConfig`, `stats`, `points`, `ignored`),
+3. cron validation and scheduling (`CronExpression.php` versus `cron.py`),
+4. KI regex validation (`PythonRegex.php` versus the bot's matcher).
+
+Two module layouts fit that future:
+
+- **One repository and one `go.mod`**, with `cmd/wkqb-bot` and `cmd/wkqb-web` sharing `internal/` packages
+  directly—no version bumps between the two.
+- **Separate repositories and modules**, developed side by side with a **Go workspace** (`go work init
+  ./wkqb-bot-go ./wkqb-web-go`; keep `go.work` uncommitted or repo-root) and a small exported package for
+  the shared contracts and Webkicks client.
+
+Keep `wkqb-bot-go` simple today, but notice which packages belong solely to a chat bot (`games`, `outbox`,
+`runner`) and which ones define contracts both halves speak (`webkicks`, `cron`, wire types).
 
 ### Modules and versions
 
@@ -74,7 +95,9 @@ do it as one pure refactoring with the tests green before and after.
 - A new major version has a new path: `math/rand/v2`, `.../cron/v3`. Two majors can coexist in one build.
 - Nothing runs on install. No post-install scripts, no plugins.
 - Tools can be pinned in `go.mod` too: `go get -tool honnef.co/go/tools/cmd/staticcheck`, then
-  `go tool staticcheck ./...`.
+  `go tool staticcheck ./...`. Consider adding the `shadow` analyser
+  (`golang.org/x/tools/go/analysis/passes/shadow/cmd/shadow`) or `golangci-lint` (`errcheck`, `shadow`) so the
+  shadowed-`err` bug from module 01 is caught automatically.
 - `govulncheck ./...` reports known vulnerabilities in the functions you actually call, which keeps its
   output short enough to read.
 
@@ -101,9 +124,14 @@ database today, and what does each candidate say about them compared with cronit
 
 **KI patterns.** Users write regular expressions in the web interface, in Python's syntax. Module 04 showed
 what Go's `regexp` doesn't accept and what it reads differently. A backtracking engine as a dependency would
-bring lookarounds back, and with them the need for a timeout. The data: export the existing patterns, compile
-each with `regexp`, and count. Then look at the ones that compile but may mean something else (`\w`, `\b`,
-`(?i)` with umlauts). `AGENTS.md` has had this under "Postponed" since the start.
+bring lookarounds back, and with them the need for a timeout. Check **both** sides before deciding:
+
+1. **The database:** export existing `b_kireg` patterns, compile each with `regexp`, count rejections, and
+   inspect the ones that compile with different semantics (`\w`, `\b`, `(?i)` with umlauts).
+2. **`wkqb-web` during the transition:** read `../wkqb-web/src/Bot/PythonRegex.php` and `ConfigExporter.php`.
+   Today PHP validates user regexes against Python's `re` rules—which **reject `\p{L}`** while **accepting
+   lookarounds and backreferences**. If the bot switches to RE2 while `wkqb-web` still runs `PythonRegex`,
+   users can save patterns the Go bot rejects and cannot save `\p{L}`. Factor that transition into your choice.
 
 Write both decisions, with the numbers, into `AGENTS.md`.
 
@@ -114,8 +142,8 @@ Write both decisions, with the numbers, into `AGENTS.md`.
 2. **KI matching** (`bot.py`: `_match`, `_contains_word`): plain text that must match as a whole word, or a
    regex whose groups feed `$1` to `$9`. `_contains_word` uses lookarounds in Python; write it without.
 3. **Tools**: staticcheck and govulncheck, pinned in `go.mod`, added to the "done when" checks.
-4. **Packages**: decide now whether to split, and into what. If yes, do it before module 11 makes the core
-   three times as large. If no, write down what would change your mind.
+4. **Packages**: decide now whether to split, and into what. If yes, do it before modules 11a and 11b make the
+   core three times as large. If no, write down what would change your mind.
 
 ## Read
 

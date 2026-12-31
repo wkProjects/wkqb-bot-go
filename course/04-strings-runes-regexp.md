@@ -123,20 +123,40 @@ The method names follow one scheme, `Find(All)?(String)?(Submatch)?(Index)?`:
 Python's `re.match` anchors at the start and `fullmatch` at both ends; Go has only searching, so you write `^`
 and `$` yourself. Where alternatives overlap, the leftmost alternative wins, as in Python: `a|ab` finds `a`.
 
+## Spot the bug
+
+Three bugs hide in these ten lines—one panics on user input, one corrupts UTF-8, and one misses German words:
+
+```go
+func preview(userPattern, msg string) (matched bool, short string) {
+	re := regexp.MustCompile(`(?i)\b` + userPattern + `\b`)
+	matched = re.MatchString(msg)
+	if len(msg) > 20 {
+		return matched, msg[:20] + "…"
+	}
+	return matched, msg
+}
+```
+
 ## Build
 
-Both pieces are pure functions with table tests. Your tutor gives the exact rules from the Python code.
+From this module on, scaffolding fades: instead of your tutor spelling out the Python rules and Go signatures up
+front, you read the Python source and propose the Go API first. Both pieces here are pure functions with table
+tests.
 
-1. **Shortening messages** (`outbox.py`, `fit`). A text longer than 820 UTF-8 bytes is cut and ends with `…`.
-   The cut never splits a character, an HTML tag or an entity, and prefers a space nearby. In Go the counting
-   is free; the work is finding a safe place to cut. Look at `utf8.RuneStart`. How many bytes is `…`?
-2. **Placeholders** (`tokens.py`, `render` and `no_command`). `%USER%`, `%PARAM%` and friends, `%RANDOM%`,
-   `R{a%OR%b}/R` for a random choice, `$1` to `$9` for regex groups. Values are inserted in a single pass, so a
-   value containing a placeholder isn't expanded again. Everything that comes from the chat is HTML-escaped.
-   A `/` that a value brings to the start of a line is defused.
-   Two things to solve: `ReplaceAllStringFunc` doesn't give you groups, and the choice must be random in the
-   bot but predictable in tests. For the second, look at `math/rand/v2`: what would you pass into `render` so
-   a test can fix the outcome? You don't need a framework for this, only a parameter.
+1. **First solo step (without help): shortening messages** (`../wkqb-bot/src/wkqb/outbox.py`, `fit`, and its
+   tests in `tests/test_outbox.py`). Do this step alone (~45–60 minutes; no tutor, `go doc` allowed). Read the
+   Python implementation and tests yourself: a text longer than 820 UTF-8 bytes is cut and ends with `…`, never
+   splitting a character, an HTML tag or an entity, and preferring a space nearby. List every rule in the
+   journal, design the Go function signature, and implement it with table tests (look at `utf8.RuneStart`; how
+   many bytes is `…`?). Ask for a strict review when done.
+2. **Placeholders** (`../wkqb-bot/src/wkqb/tokens.py`, `render` and `no_command`). Read `tokens.py` and its
+   docstring security rules first, close it, and propose your Go types, signatures and test cases to your tutor
+   before coding. You'll cover `%USER%`, `%PARAM%` and friends, `%RANDOM%`, `R{a%OR%b}/R` for a random choice,
+   and `$1` to `$9` for regex groups, expanded in a single pass with chat values HTML-escaped and leading `/`
+   defused.
+   Two things to solve: `ReplaceAllStringFunc` doesn't give you groups, and random choices must be deterministic
+   in tests (look at `math/rand/v2` and what parameter `render` can accept).
 
 The security rules in the docstring of `tokens.py` are behaviour. Each one needs a test.
 

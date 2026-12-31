@@ -62,6 +62,11 @@ Lab `chain`:
 - `errors.AsType[*statusError](err)` finds an error of a given **type** in the chain and hands it to you, with
   its fields. (Go 1.26 and later. Older code writes `var se *statusError; errors.As(err, &se)`.)
 - The last row: wrapping a nil error gives a **non-nil** error that says `%!w(<nil>)`. Check before you wrap.
+- **Joining several errors.** When independent steps can fail together—validating several inputs, or running
+  cleanup steps on shutdown (flush, logout, final stats report)—`errors.Join(err1, err2)` combines the non-nil
+  ones into a single error (or returns `nil` if all were `nil`). `fmt.Errorf("...: %w; %w", err1, err2)` also
+  accepts multiple `%w` verbs. `errors.Is` and `errors.AsType` walk every branch of the resulting error tree,
+  replacing Java's `addSuppressed` and Python's `ExceptionGroup`.
 
 Python's `raise X from e` is `%w`. `except ConfigError: raise` before a broader `except` is what `errors.Is`
 and `errors.AsType` replace.
