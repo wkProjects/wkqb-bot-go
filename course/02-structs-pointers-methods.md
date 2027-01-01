@@ -202,4 +202,4 @@ from its `repr`. The fix needs module 06.
 2. Why does `for _, p := range players { p.points++ }` do nothing, and what are two fixes?
 3. When do you choose a pointer receiver? Give the three reasons.
 4. `json.Unmarshal(data, cfg)` without the `&`: what happens, and when do you find out?
-5. Why can `chatURL` be a map key and `config` (soon) not?
+5. Why can `chatURL` be a map key, while a struct that holds a `[]string` field cannot?

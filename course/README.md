@@ -109,7 +109,7 @@ The course is a plan. When a decision you take makes a later module wrong, chang
 ## Progress
 
 - [x] 01 Ground rules
-- [ ] 02 Structs, pointers, methods
+- [x] 02 Structs, pointers, methods
 - [ ] 03 Slices and maps
 - [ ] 04 Strings, runes, regexp, and first solo step
 - [ ] 05 Errors, defer, panic

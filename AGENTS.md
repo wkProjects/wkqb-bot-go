@@ -52,30 +52,27 @@ The developer is learning Go and writes the code himself. He knows PHP, Python a
 
 ## Status
 
-- Done: command parsing, config from a file (`bot_id`, `command_sign`) and a URL, `log/slog`
+- Done: command parsing, config from a file (`bot_id`, `command_sign`) and a URL, `log/slog`, chat URL & credentials (`chatURL`, `credentials`, `parseChatURL`, `URL()`, `fromEnv` in `chat.go`)
   - `loadConfig(ctx, path, url)`: file wins over URL, empty counts as not set, URL fetch limited to 30 seconds, neither set is an error. Called from `main` with `context.Background()` and both `WKQB_CONFIG_*` variables.
-- Course: module 01 done (`version` and `userAgent` constants live in `main.go`). Current: module 02, whose build step is step 6
-- Next: step 6, see below
+- Course: modules 01–02 done. Current: module 03 (Slices and maps)
+- Next: step 7, see below
 
-### Step 6: chat URL and credentials from the environment
+### Step 7: message counts (`stats.py`: `Kind`, `Counts`)
 
-What: in a new `chat.go`, parse `WK_CHATURL` into a `chatURL` (server + lower-case cid) and read `WK_USERNAME`/`WK_PASSWORD` into a `credentials` type, like Python's `ChatUrl`/`Credentials`/`from_env` in `../wkqb-bot/src/wkqb/webkicks.py`. No network yet; don't wire it into `main` yet.
+What: in a new `stats.go`, define the 16 message kinds and an unexported `counts` accumulator with `add`, `take` and `giveBack`, matching Python's `Kind` and `Counts` in `../wkqb-bot/src/wkqb/stats.py`. Leave the HTTP `report` function for module 09, and leave concurrency safety for module 13 (note in a doc comment on `counts` that it is not safe for concurrent use).
 
 Rules from the Python bot
-- `parseChatURL`: trim whitespace; scheme must be `http` or `https`; host required; path must be exactly one segment (`.../mychat/` ok, `.../` and `.../a/b` not). The cid is lower-cased. No 3–20 character name-pattern check: Python doesn't do that, wkAPI does.
-- `URL()` returns `server + "/" + cid` (no trailing slash).
-- `fromEnv`: all three variables must be non-empty; the error names the missing ones, in the order `WK_CHATURL`, `WK_USERNAME`, `WK_PASSWORD`. Username is trimmed, password is not.
-- Deliberate difference: keep types unexported (`chatURL`, `credentials`), like `config`.
+- `messageKind` (`type messageKind string`) with constants for all 16 values from `stats.py` / `wkqb-web`'s `MessageCounts::KINDS`: `"custom_command"`, `"system"`, `"quote"`, `"points"`, `"hangman"`, `"wordmix"`, `"quiz"`, `"timebomb"`, `"potato"`, `"unknown_command"`, `"ki"`, `"other"`, `"login"`, `"own"`, `"own_quote"`, `"own_calendar"`.
+- `add(kind messageKind, n int)`: adds `n` to the running total for `kind` (Go has no default parameter `n = 1`; callers pass `1` or you can decide if a helper earns its keep).
+- `take() map[messageKind]int`: returns the counts collected so far and resets the internal counter to empty. Returns a non-nil empty map (`map[messageKind]int{}`) when nothing was counted (a nil map marshals to JSON `null`, which `wkqb-web`'s `/api/stats.php` rejects with 400). Mutating the returned map afterwards must not corrupt `counts`.
+- `giveBack(failed map[messageKind]int)`: **adds** each entry in `failed` back into the current counts (Python's `Counter.update` adds, it does not overwrite counts recorded while the report was in flight).
+- Zero value or constructor (`newCounts()`): make sure a fresh `counts` doesn't panic on a nil map write!
 
-Hints
-- `net/url`'s `url.Parse` gives `Scheme`, `Host` and `Path`; most validation is yours. A method on a struct is `func (c chatURL) URL() string` — the receiver plays `self`, but is declared separately.
-- Tests can set env with `t.Setenv(...)`, which restores the old value afterwards.
-
-Tests: table for valid `parseChatURL` (whitespace, `MyChat` → `mychat`), table for invalid (`""`, no scheme, root only, nested path, `ftp://x/y`), `URL()` without trailing slash, `fromEnv` with all set and with missing variables.
+Tests (`stats_test.go`): `take()` on a fresh `counts` is non-nil and empty (`got != nil && len(got) == 0`); `add` accumulates per kind; `take` returns totals and resets the next `take` to empty; mutating the map returned by `take` doesn't change `counts`; `giveBack` sums failed counts onto new counts added in the meantime.
 
 Done when `go test ./...`, `go vet ./...` and `gofmt -l .` are clean.
 
-- After that: the first real Webkicks request, `get_sid` (see `../../webkicks.md`, "Sessions")
+- After that: step 8 (bot roles and levels from `bot.py`, completing module 03), then module 04 (`fit` message shortening + placeholders), then module 05 (`get_sid`).
 
 
 ### Decisions
@@ -83,13 +80,15 @@ Done when `go test ./...`, `go vet ./...` and `gofmt -l .` are clean.
 - `LOGLEVEL` defaults to `INFO`, like the Python bot. `WARN` is accepted as well as `WARNING`.
 - Log messages and errors are in English; constant message, data as attributes.
 - Logging the bot ID is fine: only the developer can read the logs, and the pod name contains it anyway.
+- `parseChatURL` validates `cid` with wkapi's canonical 3–20 char rule (`^[a-z0-9][a-z0-9_-]{1,18}[a-z0-9]$`), while keeping `http`/`https` and any non-empty host so `httptest.NewServer` works through `fromEnv`.
 
 ### Postponed
 
+- Hide `credentials.password` when formatting/logging (`fmt.Stringer` / `slog.LogValuer` in modules 06 and 15).
 - Warn the user about invalid settings, such as the command sign. The Python bot does this.
 - The remaining config fields; add them when a feature needs them.
 - KI regexes are written by users. Go's `regexp` has no lookarounds or backreferences, so check the existing patterns before choosing a library.
 
 ### Concepts covered
 
-Multiple returns, error wrapping, `errors.Is`, struct tags, zero values, slices, `switch`, table tests, `context`, `defer`, `httptest`
+Multiple returns, error wrapping, `errors.Is`, struct tags, zero values, value vs pointer semantics, methods & receivers, closures, `regexp.MustCompile`, `net/url`, `t.Setenv`, slices, `switch`, table tests, `context`, `defer`, `httptest`
